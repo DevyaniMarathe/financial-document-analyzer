@@ -1,38 +1,255 @@
-# Financial Document Analyzer - Debug Assignment
+# Financial Document Analyzer (CrewAI Debugged & Upgraded)
 
-## Project Overview
-A comprehensive financial document analysis system that processes corporate reports, financial statements, and investment documents using AI-powered analysis agents.
+## 🚀 Overview
 
-## Getting Started
+This project is a Financial Document Analyzer built using:
 
-### Install Required Libraries
-```sh
-pip install -r requirement.txt
-```
+- FastAPI
+- CrewAI (multi-agent orchestration)
+- OpenAI API
+- Redis (message broker)
+- Celery (background worker queue)
+- SQLite (database persistence)
+- SQLAlchemy (ORM)
 
-### Sample Document
-The system analyzes financial documents like Tesla's Q2 2025 financial update.
+The original codebase contained deterministic bugs, dependency conflicts, poor prompt design, and lacked scalability.
 
-**To add Tesla's financial document:**
-1. Download the Tesla Q2 2025 update from: https://www.tesla.com/sites/default/files/downloads/TSLA-Q2-2025-Update.pdf
-2. Save it as `data/sample.pdf` in the project directory
-3. Or upload any financial PDF through the API endpoint
+This submission:
 
-**Note:** Current `data/sample.pdf` is a placeholder - replace with actual Tesla financial document for proper testing.
+- Fixes all deterministic issues
+- Improves prompt quality and output reliability
+- Upgrades architecture to handle concurrent requests
+- Adds database persistence for task lifecycle tracking
+- Converts the project into a production-style backend system
 
-# You're All Not Set!
-🐛 **Debug Mode Activated!** The project has bugs waiting to be squashed - your mission is to fix them and bring it to life.
+---
 
-## Debugging Instructions
+# ✅ Bugs Found & How They Were Fixed
 
-1. **Identify the Bug**: Carefully read the code in each file and understand the expected behavior. There is a bug in each line of code. So be careful.
-2. **Fix the Bug**: Implement the necessary changes to fix the bug.
-3. **Test the Fix**: Run the project and verify that the bug is resolved.
-4. **Repeat**: Continue this process until all bugs are fixed.
+## 1️⃣ Import & Module Errors
 
-## Expected Features
-- Upload financial documents (PDF format)
-- AI-powered financial analysis
-- Investment recommendations
-- Risk assessment
-- Market insights
+### Problem
+- Incorrect imports (`tool` imported from wrong modules)
+- Circular dependencies between main.py and tasks
+- Missing Celery task modules
+
+### Fix
+- Refactored architecture into:
+  - `main.py` → API layer
+  - `crew_runner.py` → CrewAI execution
+  - `tasks.py` → Celery background tasks
+- Removed incorrect imports
+- Ensured clean separation of concerns
+
+---
+
+## 2️⃣ Dependency Conflicts
+
+### Problem
+- Conflicting `pydantic`, `openai`, `crewai` versions
+- Missing `python-multipart`
+- Pip resolver errors
+
+### Fix
+- Used Python 3.11 isolated virtual environment
+- Cleaned requirements.txt
+- Installed correct compatible versions
+
+---
+
+## 3️⃣ FastAPI File Upload Failure
+
+### Error
+Form data requires "python-multipart"
+
+
+### Fix
+
+pip install python-multipart
+
+
+---
+
+## 4️⃣ Celery Worker Failing on Windows
+
+### Error
+
+PermissionError: WinError 5
+
+### Cause
+Celery prefork pool is incompatible with Windows.
+
+### Fix
+Run worker with:
+
+celery -A celery_app:celery_app worker --loglevel=info --pool=solo
+
+---
+
+## 5️⃣ Uvicorn Syntax Errors
+
+### Problem
+Improper try/except block indentation and misplaced database code.
+
+### Fix
+Rewritten structured and clean `main.py`.
+
+---
+
+# 🧠 Prompt Improvements
+
+The original prompts were vague and allowed hallucinations.
+
+### Improvements:
+
+- Clear role definition for each agent
+- Explicit hallucination prevention
+- Deterministic input passing (`query`, `file_path`)
+- Structured JSON output enforcement
+- Confidence scoring
+- Separation of factual statements from assumptions
+
+### Enforced JSON Output Format
+
+```json
+{
+  "document_summary": "...",
+  "financial_highlights": [],
+  "risks": [],
+  "investment_insights": [],
+  "confidence_level": "High | Medium | Low"
+}
+
+This improves reliability and makes outputs machine-readable.
+
+🏗️ Architecture Upgrade (Bonus Implementation)
+Before
+
+Synchronous request → model execution
+
+After
+
+Scalable async system:
+
+User
+↓
+FastAPI
+↓
+Redis Queue
+↓
+Celery Worker
+↓
+CrewAI Agents
+↓
+SQLite Database
+
+🚀 Bonus Enhancements
+✅ Queue Worker Model
+
+-Redis used as message broker
+-Celery for background task processing
+-Non-blocking API
+-Status polling endpoint
+-Concurrent request handling
+
+✅ Database Integration
+
+-SQLite database
+-SQLAlchemy ORM
+-Persistent task tracking
+-Task lifecycle states:
+    -processing
+    -completed
+    -failed
+    -/history endpoint for retrieving past analyses
+
+📦 Project Structure
+financial-document-analyzer/
+│
+├── main.py              # FastAPI application
+├── celery_app.py        # Celery configuration
+├── tasks.py             # Background task definitions
+├── crew_runner.py       # CrewAI execution logic
+├── agents.py            # Agent definitions
+├── task.py              # CrewAI task definitions
+├── tools.py             # Custom tools
+├── database.py          # DB connection setup
+├── models.py            # SQLAlchemy models
+│
+├── requirements.txt
+├── README.md
+├── .env.example
+├── .gitignore
+
+⚙️ Setup Instructions
+1️⃣ Clone Repository
+git clone <repo-url>
+cd financial-document-analyzer
+
+2️⃣ Create Virtual Environment (Python 3.11)
+python -m venv .venv311
+.\.venv311\Scripts\activate
+
+3️⃣ Install Dependencies
+pip install -r requirements.txt
+
+4️⃣ Create .env File
+Create a file named .env:
+OPENAI_API_KEY=your_api_key_here
+
+5️⃣ Install & Start Redis (WSL Ubuntu)
+Install Ubuntu:
+wsl --install -d Ubuntu
+Start Redis:
+sudo service redis-server start
+Verify:
+redis-cli ping
+Should return:
+PONG
+
+6️⃣ Start Celery Worker
+celery -A celery_app:celery_app worker --loglevel=info --pool=solo
+
+7️⃣ Start FastAPI
+uvicorn main:app --reload
+
+📚 API Documentation
+
+Swagger UI available at:
+http://127.0.0.1:8000/docs
+
+🔹 POST /analyze
+Upload financial document.
+
+Returns:
+
+{
+  "status": "processing",
+  "task_id": "uuid"
+}
+
+🔹 GET /status/{task_id}
+Check background task status.
+Possible responses:
+Pending:
+
+{
+  "status": "pending"
+}
+
+Completed:
+
+{
+  "status": "completed",
+  "analysis": { ... }
+}
+
+Failed:
+
+{
+  "status": "failed",
+  "error": "..."
+}
+
+🔹 GET /history
+Returns all stored analysis records.
